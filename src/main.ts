@@ -28,6 +28,8 @@ type WakeLockSentinel = {
   addEventListener: (type: "release", listener: () => void) => void;
 };
 
+type TouchGear = "precise" | "fast";
+
 type PointerGesture = {
   id: number;
   pointerType: string;
@@ -38,6 +40,7 @@ type PointerGesture = {
   lastY: number;
   lastAt: number;
   speed: number;
+  gear: TouchGear;
   stepRemainder: number;
 };
 
@@ -48,14 +51,13 @@ const FEED_RADIUS = 3;
 const RESET_WHEEL_THRESHOLD = 24;
 const RESET_TOUCH_THRESHOLD = 34;
 const STEP_WHEEL_THRESHOLD = 34;
-const TOUCH_SLOW_HALF_SCREEN_STEPS = 4;
-const TOUCH_FAST_HALF_SCREEN_STEPS = 29;
-const TOUCH_MIN_SLOW_THRESHOLD = 72;
-const TOUCH_MAX_SLOW_THRESHOLD = 120;
-const TOUCH_MIN_FAST_THRESHOLD = 10;
-const TOUCH_MAX_FAST_THRESHOLD = 18;
-const TOUCH_SLOW_SPEED = 0.035;
-const TOUCH_FAST_SPEED = 0.42;
+const TOUCH_PRECISE_STEP_PX = 52;
+const TOUCH_FAST_ENTER_SPEED = 0.7;
+const TOUCH_FAST_EXIT_SPEED = 0.28;
+const TOUCH_FAST_MAX_SPEED = 2.2;
+const TOUCH_FAST_MIN_THRESHOLD = 10;
+const TOUCH_FAST_MAX_THRESHOLD = 26;
+const TOUCH_SPEED_SMOOTHING_MS = 80;
 const TOUCH_SLOW_STEP_MS = 96;
 const TOUCH_FAST_STEP_MS = 16;
 const TOUCH_SLOW_TRANSITION_MS = 360;
@@ -70,6 +72,7 @@ if (!appRoot) {
 }
 
 const app = appRoot;
+const themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
 
 const defaultSession = (): Session => ({
   mode: "selecting",
@@ -97,6 +100,7 @@ let suppressTouchSelectionUntilPointerUp = false;
 let lastSecondKey = "";
 let lastRenderKey = "";
 let tickPulseTimeout = 0;
+let timesUpTimeout = 0;
 let rafId = 0;
 
 render();
@@ -240,6 +244,7 @@ function bindEvents() {
       lastY: event.clientY,
       lastAt: now,
       speed: 0,
+      gear: "precise",
       stepRemainder: 0
     };
     touchTargetIndex = null;
@@ -358,36 +363,29 @@ function drainSteps(value: number, threshold: number) {
   return value > 0 ? Math.floor(value / threshold) : Math.ceil(value / threshold);
 }
 
-function getTouchSpeedRatio(speed: number) {
-  const ratio = clamp((speed - TOUCH_SLOW_SPEED) / (TOUCH_FAST_SPEED - TOUCH_SLOW_SPEED), 0, 1);
-  return ratio ** 1.35;
-}
+function getTouchSpeedRatio(speed: number, gear: TouchGear) {
+  if (gear === "precise") {
+    return 0;
+  }
 
-function getTouchStepThreshold(speed: number) {
-  const halfScreen = Math.max(240, window.innerHeight * 0.5);
-  const slowThreshold = clamp(
-    halfScreen / TOUCH_SLOW_HALF_SCREEN_STEPS,
-    TOUCH_MIN_SLOW_THRESHOLD,
-    TOUCH_MAX_SLOW_THRESHOLD
+  return clamp(
+    (speed - TOUCH_FAST_EXIT_SPEED) / (TOUCH_FAST_MAX_SPEED - TOUCH_FAST_EXIT_SPEED),
+    0,
+    1
   );
-  const fastThreshold = clamp(
-    halfScreen / TOUCH_FAST_HALF_SCREEN_STEPS,
-    TOUCH_MIN_FAST_THRESHOLD,
-    TOUCH_MAX_FAST_THRESHOLD
+}
+
+function getFastStepThreshold(speed: number) {
+  const ratio = clamp(
+    (speed - TOUCH_FAST_ENTER_SPEED) / (TOUCH_FAST_MAX_SPEED - TOUCH_FAST_ENTER_SPEED),
+    0,
+    1
   );
-
-  const eased = getTouchSpeedRatio(speed);
-  return slowThreshold + (fastThreshold - slowThreshold) * eased;
+  return TOUCH_FAST_MAX_THRESHOLD + (TOUCH_FAST_MIN_THRESHOLD - TOUCH_FAST_MAX_THRESHOLD) * ratio;
 }
 
-function getTouchStepDelay(speed: number) {
-  const ratio = clamp((speed - TOUCH_SLOW_SPEED) / (TOUCH_FAST_SPEED - TOUCH_SLOW_SPEED), 0, 1);
-  const eased = ratio ** 0.8;
-  return TOUCH_SLOW_STEP_MS + (TOUCH_FAST_STEP_MS - TOUCH_SLOW_STEP_MS) * eased;
-}
-
-function updateTouchSelectionCue(speed: number) {
-  const ratio = getTouchSpeedRatio(speed);
+function updateTouchSelectionCue(speed: number, gear: TouchGear) {
+  const ratio = getTouchSpeedRatio(speed, gear);
   const transitionMs =
     TOUCH_SLOW_TRANSITION_MS + (TOUCH_FAST_TRANSITION_MS - TOUCH_SLOW_TRANSITION_MS) * ratio;
   const feedFlowDistance = 86 + 86 * ratio;
@@ -425,8 +423,18 @@ function processTouchSelectionMove(event: PointerEvent) {
   const moveElapsed = Math.max(1, at - pointerGesture.lastAt);
   const fingerDelta = y - pointerGesture.lastY;
   const moveSpeed = Math.abs(fingerDelta) / moveElapsed;
-  const speed = Math.max(moveSpeed, pointerGesture.speed * 0.45);
-  const threshold = getTouchStepThreshold(speed);
+  const smoothing = 1 - Math.exp(-moveElapsed / TOUCH_SPEED_SMOOTHING_MS);
+  const speed = pointerGesture.speed + (moveSpeed - pointerGesture.speed) * smoothing;
+
+  if (pointerGesture.gear === "precise" && speed >= TOUCH_FAST_ENTER_SPEED) {
+    pointerGesture.gear = "fast";
+  } else if (pointerGesture.gear === "fast" && speed <= TOUCH_FAST_EXIT_SPEED) {
+    pointerGesture.gear = "precise";
+    pointerGesture.stepRemainder = 0;
+  }
+
+  const threshold =
+    pointerGesture.gear === "precise" ? TOUCH_PRECISE_STEP_PX : getFastStepThreshold(speed);
   pointerGesture.stepRemainder += fingerDelta / threshold;
   const steps = pointerGesture.stepRemainder > 0
     ? Math.floor(pointerGesture.stepRemainder)
@@ -435,8 +443,8 @@ function processTouchSelectionMove(event: PointerEvent) {
   pointerGesture.lastY = y;
   pointerGesture.lastAt = at;
   pointerGesture.speed = speed;
-  touchStepDelay = getTouchStepDelay(speed);
-  updateTouchSelectionCue(speed);
+  touchStepDelay = pointerGesture.gear === "fast" ? TOUCH_FAST_STEP_MS : TOUCH_SLOW_STEP_MS;
+  updateTouchSelectionCue(speed, pointerGesture.gear);
 
   if (steps !== 0) {
     pointerGesture.stepRemainder -= steps;
@@ -682,6 +690,7 @@ function render() {
   app.dataset.focused = String(display.focused);
   app.dataset.paused = String(display.paused);
   app.dataset.wake = wakeLockState;
+  themeColorMeta?.setAttribute("content", display.visual === "stopwatch" ? "#f3e9cc" : "#07090c");
 
   const renderKey = [
     display.mode,
@@ -706,7 +715,18 @@ function triggerTickPulse() {
   window.clearTimeout(tickPulseTimeout);
   tickPulseTimeout = window.setTimeout(() => {
     app.classList.remove("tick-pulse");
-  }, 260);
+  }, 420);
+}
+
+function triggerTimesUp() {
+  app.classList.remove("times-up");
+  void app.offsetWidth;
+  app.classList.add("times-up");
+  window.clearTimeout(timesUpTimeout);
+  timesUpTimeout = window.setTimeout(() => {
+    app.classList.remove("times-up");
+  }, 1500);
+  vibrate([40, 90, 40, 90, 40]);
 }
 
 function stopTickPulse() {
@@ -840,6 +860,7 @@ function getDisplay(now: number): Display {
       stopwatchElapsedMs: Math.abs(remainingMs)
     };
     persistSession();
+    triggerTimesUp();
     return getDisplay(now);
   }
 

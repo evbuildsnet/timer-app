@@ -4,6 +4,7 @@ export default defineConfig(({ command }) => ({
   server:
     command === "serve"
       ? {
+          host: true,
           headers: {
             "Cache-Control": "no-store, max-age=0",
             Expires: "0",

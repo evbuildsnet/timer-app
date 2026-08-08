@@ -9,8 +9,8 @@
   --rose: #d84265;
   --mint: #61d7a0;
   --blue: #4b84e6;
-  --stopwatch-bg: #8f805d;
-  --stopwatch-ink: #201d19;
+  --stopwatch-bg: #ecdfb6;
+  --stopwatch-ink: #241f15;
   --stopwatch-gold: #9d6b20;
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -237,30 +237,30 @@ select {
 
 [data-visual="stopwatch"] .stage {
   background:
-    radial-gradient(circle at 50% 40%, rgba(219, 197, 146, 0.18), transparent 15rem),
-    radial-gradient(circle at 50% 115%, rgba(75, 132, 230, 0.04), transparent 25rem),
-    linear-gradient(180deg, #9f9069 0%, var(--stopwatch-bg) 72%, #67563a 100%);
+    radial-gradient(circle at 50% 40%, rgba(255, 249, 228, 0.6), transparent 17rem),
+    radial-gradient(circle at 50% 115%, rgba(75, 132, 230, 0.05), transparent 25rem),
+    linear-gradient(180deg, #f8efd2 0%, var(--stopwatch-bg) 66%, #c0ae7e 100%);
 }
 
 [data-visual="stopwatch"] .stage::before {
-  opacity: 0.16;
+  opacity: 0.2;
   background-image:
-    linear-gradient(rgba(32, 29, 25, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(32, 29, 25, 0.04) 1px, transparent 1px);
+    linear-gradient(rgba(32, 29, 25, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(32, 29, 25, 0.045) 1px, transparent 1px);
 }
 
 [data-visual="stopwatch"] .stage::after {
   background:
-    linear-gradient(180deg, rgba(255, 246, 222, 0.08), transparent 27%, transparent 76%, rgba(36, 26, 12, 0.34)),
-    radial-gradient(circle at center, transparent 0 40%, rgba(28, 18, 8, 0.3) 100%);
+    linear-gradient(180deg, rgba(255, 250, 232, 0.42), transparent 25%, transparent 78%, rgba(112, 88, 42, 0.2)),
+    radial-gradient(circle at center, transparent 0 44%, rgba(112, 88, 42, 0.16) 100%);
 }
 
 [data-visual="stopwatch"] .feed-value {
-  color: rgba(255, 250, 235, 0.42);
+  color: rgba(84, 70, 40, 0.3);
   text-shadow:
-    0 0.014em 0 rgba(132, 88, 15, 0.14),
-    0 0.075em 0.16em rgba(180, 123, 34, 0.16),
-    0 0.12em 0.2em rgba(116, 76, 12, 0.12);
+    0 0.014em 0 rgba(255, 250, 232, 0.5),
+    0 0.075em 0.16em rgba(180, 123, 34, 0.14),
+    0 0.12em 0.2em rgba(116, 76, 12, 0.1);
 }
 
 [data-visual="stopwatch"] .feed-value[aria-current="true"] {
@@ -324,15 +324,23 @@ select {
 }
 
 .tick-pulse .focus-number {
-  animation: tickPulse 240ms ease-out;
+  animation: tickPulse 380ms cubic-bezier(0.24, 1.3, 0.34, 1);
 }
 
 .tick-pulse .sub-time {
-  animation: labelPulse 240ms ease-out;
+  animation: labelPulse 380ms ease-out;
 }
 
 .resetting .stage {
   animation: resetFlash 320ms ease;
+}
+
+.times-up .stage {
+  animation: timesUpFlash 1400ms ease-out;
+}
+
+.times-up .focus-shell {
+  animation: timesUpBounce 1400ms cubic-bezier(0.22, 1.28, 0.34, 1);
 }
 
 [data-bump="edge-up"] .feed,
@@ -443,8 +451,11 @@ select {
   0% {
     transform: translateY(0) scale(1);
   }
-  45% {
-    transform: translateY(0.006em) scale(1.004, 0.996);
+  30% {
+    transform: translateY(0.022em) scale(1.035, 0.94);
+  }
+  62% {
+    transform: translateY(-0.014em) scale(0.982, 1.035);
   }
   100% {
     transform: translateY(0) scale(1);
@@ -455,9 +466,11 @@ select {
   0%,
   100% {
     opacity: 0.86;
+    transform: scale(1);
   }
-  44% {
+  36% {
     opacity: 1;
+    transform: scale(1.05);
   }
 }
 
@@ -470,6 +483,38 @@ select {
   }
   100% {
     filter: brightness(1);
+  }
+}
+
+@keyframes timesUpFlash {
+  0%,
+  22%,
+  44% {
+    filter: brightness(1.75) saturate(1.15);
+  }
+  11%,
+  33%,
+  58%,
+  100% {
+    filter: brightness(1);
+  }
+}
+
+@keyframes timesUpBounce {
+  0% {
+    transform: translateY(-1vh) scale(0.62);
+  }
+  34% {
+    transform: translateY(-1vh) scale(1.12);
+  }
+  58% {
+    transform: translateY(-1vh) scale(0.96);
+  }
+  76% {
+    transform: translateY(-1vh) scale(1.03);
+  }
+  100% {
+    transform: translateY(-1vh) scale(1);
   }
 }
 

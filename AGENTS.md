@@ -2,6 +2,10 @@
 
 This is a silent foreground visual timer PWA. Minimum inputs, zero-config.
 
+## Git access
+
+If a Git operation fails with repository permissions, run `source ../init.sh` and retry.
+
 ## App Modes
 
 - `selecting`: The value picker is visible. Numeric values start timers; index `0` is shown as `+` and starts the stopwatch.
