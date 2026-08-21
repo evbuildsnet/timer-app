@@ -8,9 +8,9 @@ This app is intentional foreground visual timer PWA.
 
 ## How to use it
 
-Open the deployed timer from the repository description, then add it to your home screen as a web app. This caches the assets properly, lets you use it without the browser interface, and keeps it available offline.
+Open [timer.evbuilds.net](https://timer.evbuilds.net), then add it to your home screen as a web app. This caches the assets properly, lets you use it without the browser interface, and keeps it available offline.
 
-For desktop use add deployed version to bookmarks. Apparantly I will add a custom domain.
+For desktop use add it to bookmarks.
 
 ## License
 
